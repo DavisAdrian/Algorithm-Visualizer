@@ -1144,7 +1144,7 @@ private:
         float panel_x = 1020;
         float panel_y = 150;
         float panel_width = 560;
-        float panel_height = 700;
+        float panel_height = show_code_panel ? 330 : 700;
 
         // Panel background
         sf::RectangleShape panel(sf::Vector2f(panel_width, panel_height));
@@ -1247,10 +1247,10 @@ private:
         float panel_x = 1020;
         float panel_y = 150;
         if (show_info_panel) {
-            panel_y = 500;
+            panel_y = 490;  // 150 + 330 (info panel height) + 10 (spacing)
         }
         float panel_width = 560;
-        float panel_height = show_info_panel ? 350 : 700;
+        float panel_height = show_info_panel ? 360 : 700;
 
         // Panel background
         sf::RectangleShape panel(sf::Vector2f(panel_width, panel_height));
@@ -1663,6 +1663,22 @@ private:
 
     // Shell sort variables
     int shell_gap;
+    int shell_temp;
+
+    // Selection sort variables
+    int selection_min_idx;
+
+    // Insertion sort variables
+    int insertion_key;
+    int insertion_k;
+
+    // Jump search variables
+    int jump_step;
+    int jump_prev;
+
+    // Cycle detection variables
+    int cycle_check_node;
+    vector<int> cycle_state;
 
     // Counting/Radix sort variables
     vector<int> count_array;
@@ -1724,6 +1740,13 @@ private:
             shell_gap = data.size() / 2;
             sort_i = shell_gap;
             sort_j = sort_i;
+            shell_temp = 0;
+        } else if (algorithm == "Selection Sort") {
+            selection_min_idx = 0;
+        } else if (algorithm == "Insertion Sort") {
+            insertion_key = 0;
+            insertion_k = 0;
+            sort_i = 1; // Insertion sort starts from index 1
         } else if (algorithm == "Counting Sort") {
             int max_val = *max_element(data.begin(), data.end());
             count_array.clear();
@@ -1754,6 +1777,10 @@ private:
             }
             sort_i = 0;
             sort_j = data.size() - 1;
+            if (algorithm == "Jump Search") {
+                jump_step = 0;
+                jump_prev = 0;
+            }
         } else if (algorithm == "BFS") {
             fill(visited.begin(), visited.end(), false);
             fill(distances.begin(), distances.end(), numeric_limits<int>::max());
@@ -1823,6 +1850,8 @@ private:
         } else if (algorithm == "Cycle Detection") {
             fill(visited.begin(), visited.end(), false);
             traversal_order.clear();
+            cycle_check_node = 0;
+            cycle_state.clear();
             status_message = "Cycle Detection: Checking for cycles in graph";
         }
     }
@@ -1909,20 +1938,18 @@ private:
     }
 
     void stepSelectionSort() {
-        static int min_idx = 0;
-
         if (sort_i >= data.size() - 1) {
             sort_done = true;
             return;
         }
 
         if (sort_j == sort_i) {
-            min_idx = sort_i;
+            selection_min_idx = sort_i;
         }
 
         if (sort_j >= data.size()) {
-            if (min_idx != sort_i) {
-                swap(data[sort_i], data[min_idx]);
+            if (selection_min_idx != sort_i) {
+                swap(data[sort_i], data[selection_min_idx]);
                 swaps++;
                 array_accesses += 2;
             }
@@ -1931,44 +1958,41 @@ private:
             return;
         }
 
-        highlight1 = min_idx;
+        highlight1 = selection_min_idx;
         highlight2 = sort_j;
         comparisons++;
         array_accesses += 2;
 
-        if (data[sort_j] < data[min_idx]) {
-            min_idx = sort_j;
+        if (data[sort_j] < data[selection_min_idx]) {
+            selection_min_idx = sort_j;
         }
 
         sort_j++;
     }
 
     void stepInsertionSort() {
-        static int key = 0;
-        static int k = 0;
-
         if (sort_i >= data.size()) {
             sort_done = true;
             return;
         }
 
         if (sort_j == 0) {
-            key = data[sort_i];
-            k = sort_i - 1;
+            insertion_key = data[sort_i];
+            insertion_k = sort_i - 1;
             array_accesses++;
         }
 
         highlight1 = sort_i;
-        highlight2 = k;
+        highlight2 = insertion_k;
 
-        if (k >= 0 && data[k] > key) {
-            data[k + 1] = data[k];
+        if (insertion_k >= 0 && data[insertion_k] > insertion_key) {
+            data[insertion_k + 1] = data[insertion_k];
             comparisons++;
             array_accesses += 2;
             swaps++;
-            k--;
+            insertion_k--;
         } else {
-            data[k + 1] = key;
+            data[insertion_k + 1] = insertion_key;
             array_accesses++;
             sort_i++;
             sort_j = 0;
@@ -2178,9 +2202,8 @@ private:
             return;
         }
 
-        static int temp = 0;
         if (sort_j == sort_i) {
-            temp = data[sort_i];
+            shell_temp = data[sort_i];
             sort_k = sort_i;
             array_accesses++;
         }
@@ -2188,14 +2211,14 @@ private:
         highlight1 = sort_k;
         highlight2 = sort_k - shell_gap;
 
-        if (sort_k >= shell_gap && data[sort_k - shell_gap] > temp) {
+        if (sort_k >= shell_gap && data[sort_k - shell_gap] > shell_temp) {
             data[sort_k] = data[sort_k - shell_gap];
             comparisons++;
             swaps++;
             array_accesses += 2;
             sort_k -= shell_gap;
         } else {
-            data[sort_k] = temp;
+            data[sort_k] = shell_temp;
             array_accesses++;
             sort_i++;
             sort_j = sort_i;
@@ -2316,14 +2339,12 @@ private:
     }
 
     void stepJumpSearch() {
-        static int step = sqrt(data.size());
-        static int prev = 0;
-
         if (sort_i == 0) {
-            prev = 0;
+            jump_step = sqrt(data.size());
+            jump_prev = 0;
         }
 
-        if (prev >= data.size()) {
+        if (jump_prev >= data.size()) {
             sort_done = true;
             search_result = -1;
             status_message = "Target " + to_string(search_target) + " not found";
@@ -2331,14 +2352,14 @@ private:
         }
 
         if (data[min((int)sort_i, (int)data.size()-1)] < search_target) {
-            prev = sort_i;
-            sort_i += step;
+            jump_prev = sort_i;
+            sort_i += jump_step;
             highlight1 = min((int)sort_i, (int)data.size()-1);
             comparisons++;
             array_accesses++;
         } else {
             // Linear search in block
-            for (int i = prev; i < min((int)sort_i, (int)data.size()); i++) {
+            for (int i = jump_prev; i < min((int)sort_i, (int)data.size()); i++) {
                 highlight2 = i;
                 comparisons++;
                 array_accesses++;
@@ -2596,31 +2617,28 @@ private:
     }
 
     void stepCycleDetection() {
-        static vector<int> state;
-        static int check_node = 0;
-
-        if (check_node == 0) {
-            state.clear();
-            state.resize(graph_size, 0);
+        if (cycle_check_node == 0) {
+            cycle_state.clear();
+            cycle_state.resize(graph_size, 0);
         }
 
-        if (check_node >= graph_size) {
+        if (cycle_check_node >= graph_size) {
             sort_done = true;
             status_message = "No cycle detected";
             return;
         }
 
-        highlight1 = check_node;
+        highlight1 = cycle_check_node;
 
-        if (state[check_node] == 0) {
-            if (hasCycleDFS(check_node, state)) {
+        if (cycle_state[cycle_check_node] == 0) {
+            if (hasCycleDFS(cycle_check_node, cycle_state)) {
                 sort_done = true;
                 status_message = "Cycle detected!";
                 return;
             }
         }
 
-        check_node++;
+        cycle_check_node++;
     }
 
     void finishSort() {
