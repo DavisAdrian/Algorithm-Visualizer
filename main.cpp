@@ -9,6 +9,9 @@
 #include <functional>
 #include <sstream>
 #include <filesystem>
+#include <cmath>
+#include <queue>
+#include <stack>
 
 using namespace std;
 
@@ -27,6 +30,13 @@ private:
     chrono::high_resolution_clock::time_point start_time;
     
     int highlight1, highlight2;
+    
+    // Graph traversal data
+    vector<vector<int>> graph;
+    vector<bool> visited;
+    vector<int> traversal_order;
+    int graph_size;
+    bool is_graph_mode;
     
     sf::RenderWindow window;
     sf::Font font;
@@ -59,9 +69,11 @@ private:
 
 public:
     AlgorithmVisualizer() : delay_ms(50), is_sorting(false), comparisons(0), swaps(0), 
-                           highlight1(-1), highlight2(-1), font_loaded(false) {
+                           highlight1(-1), highlight2(-1), font_loaded(false), 
+                           graph_size(10), is_graph_mode(false) {
         setupWindow();
         generateRandomData(50);
+        setupGraph();
         current_algorithm = "Ready";
         status_message = "Select an algorithm to begin";
     }
@@ -143,26 +155,42 @@ private:
             if (!is_sorting) startSort("Quick Sort");
         });
         
-        createButton("Stop", 20, 320, 160, 40, [this]() { 
+        createButton("Merge Sort", 20, 270, 160, 40, [this]() { 
+            if (!is_sorting) startSort("Merge Sort");
+        });
+        
+        createButton("BFS", 20, 320, 75, 40, [this]() { 
+            if (!is_sorting) { is_graph_mode = true; startSort("BFS"); }
+        });
+        
+        createButton("DFS", 105, 320, 75, 40, [this]() { 
+            if (!is_sorting) { is_graph_mode = true; startSort("DFS"); }
+        });
+        
+        createButton("Array Mode", 20, 370, 160, 40, [this]() { 
+            is_graph_mode = false; generateRandomData(data.size());
+        });
+        
+        createButton("Stop", 20, 420, 160, 40, [this]() { 
             is_sorting = false;
         });
         
-        createButton("Size: 25", 20, 420, 75, 35, [this]() { 
-            if (!is_sorting) generateRandomData(25); 
+        createButton("Size: 25", 20, 480, 75, 35, [this]() { 
+            if (!is_sorting) { if (is_graph_mode) setupGraph(8); else generateRandomData(25); }
         });
-        createButton("Size: 50", 105, 420, 75, 35, [this]() { 
-            if (!is_sorting) generateRandomData(50); 
+        createButton("Size: 50", 105, 480, 75, 35, [this]() { 
+            if (!is_sorting) { if (is_graph_mode) setupGraph(10); else generateRandomData(50); }
         });
-        createButton("Size: 100", 20, 465, 75, 35, [this]() { 
-            if (!is_sorting) generateRandomData(100); 
+        createButton("Size: 100", 20, 525, 75, 35, [this]() { 
+            if (!is_sorting) { if (is_graph_mode) setupGraph(15); else generateRandomData(100); }
         });
-        createButton("Size: 200", 105, 465, 75, 35, [this]() { 
-            if (!is_sorting) generateRandomData(200); 
+        createButton("Size: 200", 105, 525, 75, 35, [this]() { 
+            if (!is_sorting) { if (is_graph_mode) setupGraph(20); else generateRandomData(200); }
         });
         
-        createButton("Slow", 20, 520, 50, 35, [this]() { delay_ms = 100; });
-        createButton("Med", 80, 520, 50, 35, [this]() { delay_ms = 50; });
-        createButton("Fast", 140, 520, 50, 35, [this]() { delay_ms = 10; });
+        createButton("Slow", 20, 580, 50, 35, [this]() { delay_ms = 100; });
+        createButton("Med", 80, 580, 50, 35, [this]() { delay_ms = 50; });
+        createButton("Fast", 140, 580, 50, 35, [this]() { delay_ms = 10; });
     }
     
     void createButton(const string& text, float x, float y, float width, float height, 
@@ -218,7 +246,11 @@ private:
     void draw() {
         window.clear(background_color);
         
-        drawBars();
+        if (is_graph_mode) {
+            drawGraph();
+        } else {
+            drawBars();
+        }
         drawUI();
         drawButtons();
         
@@ -343,11 +375,142 @@ public:
         
         status_message = "Generated " + to_string(size) + " random elements";
     }
+    
+    void setupGraph(int size = 10) {
+        graph_size = size;
+        graph.clear();
+        graph.resize(size);
+        visited.resize(size);
+        traversal_order.clear();
+        
+        random_device rd;
+        mt19937 gen(rd());
+        uniform_real_distribution<> prob(0.0, 1.0);
+        
+        // Create a connected graph
+        for (int i = 0; i < size; i++) {
+            graph[i].clear();
+            visited[i] = false;
+        }
+        
+        // Add edges with some probability
+        for (int i = 0; i < size; i++) {
+            for (int j = i + 1; j < size; j++) {
+                if (prob(gen) < 0.3) { // 30% chance of edge
+                    graph[i].push_back(j);
+                    graph[j].push_back(i);
+                }
+            }
+        }
+        
+        // Ensure connectivity by creating a spanning tree
+        for (int i = 1; i < size; i++) {
+            int parent = uniform_int_distribution<>(0, i-1)(gen);
+            graph[i].push_back(parent);
+            graph[parent].push_back(i);
+        }
+        
+        status_message = "Generated graph with " + to_string(size) + " nodes";
+    }
+    
+    void drawGraph() {
+        if (graph.empty()) return;
+        
+        float viz_x = 250.0f;
+        float viz_y = 150.0f;
+        float viz_width = 900.0f;
+        float viz_height = 500.0f;
+        
+        float center_x = viz_x + viz_width / 2;
+        float center_y = viz_y + viz_height / 2;
+        float radius = min(viz_width, viz_height) / 2 - 50;
+        
+        vector<sf::Vector2f> node_positions(graph_size);
+        
+        // Calculate node positions in a circle
+        for (int i = 0; i < graph_size; i++) {
+            float angle = 2 * M_PI * i / graph_size;
+            node_positions[i] = sf::Vector2f(
+                center_x + radius * cos(angle),
+                center_y + radius * sin(angle)
+            );
+        }
+        
+        // Draw edges
+        for (int i = 0; i < graph_size; i++) {
+            for (int neighbor : graph[i]) {
+                if (i < neighbor) { // Draw each edge only once
+                    sf::Vertex line[] = {
+                        sf::Vertex{node_positions[i], sf::Color(100, 100, 120)},
+                        sf::Vertex{node_positions[neighbor], sf::Color(100, 100, 120)}
+                    };
+                    window.draw(line, 2, sf::PrimitiveType::Lines);
+                }
+            }
+        }
+        
+        // Draw nodes
+        for (int i = 0; i < graph_size; i++) {
+            sf::CircleShape node(15);
+            node.setOrigin(sf::Vector2f(15, 15));
+            node.setPosition(node_positions[i]);
+            
+            if (i == highlight1) {
+                node.setFillColor(highlight_color);
+            } else if (visited[i]) {
+                node.setFillColor(comparing_color);
+            } else {
+                node.setFillColor(bar_color);
+            }
+            
+            node.setOutlineThickness(2);
+            node.setOutlineColor(sf::Color::White);
+            window.draw(node);
+            
+            // Draw node number
+            if (font_loaded) {
+                sf::Text nodeText(font, to_string(i));
+                nodeText.setCharacterSize(12);
+                nodeText.setFillColor(sf::Color::White);
+                sf::FloatRect textBounds = nodeText.getLocalBounds();
+                nodeText.setPosition(sf::Vector2f(
+                    node_positions[i].x - textBounds.size.x / 2,
+                    node_positions[i].y - textBounds.size.y / 2
+                ));
+                window.draw(nodeText);
+            }
+        }
+        
+        // Draw traversal order
+        if (font_loaded && !traversal_order.empty()) {
+            string order = "Order: ";
+            for (size_t i = 0; i < traversal_order.size(); i++) {
+                order += to_string(traversal_order[i]);
+                if (i < traversal_order.size() - 1) order += " -> ";
+            }
+            
+            sf::Text orderText(font, order);
+            orderText.setCharacterSize(14);
+            orderText.setFillColor(text_color);
+            orderText.setPosition(sf::Vector2f(viz_x, viz_y + viz_height + 20));
+            window.draw(orderText);
+        }
+    }
 
 private:
     string sort_type;
     size_t sort_i, sort_j;
     bool sort_done;
+    
+    // Merge sort variables
+    vector<int> merge_temp;
+    int merge_left, merge_mid, merge_right, merge_size;
+    int merge_i, merge_j, merge_k;
+    
+    // Graph traversal variables
+    queue<int> bfs_queue;
+    stack<int> dfs_stack;
+    int current_node;
     
     void startSort(const string& algorithm) {
         current_algorithm = algorithm;
@@ -361,6 +524,28 @@ private:
         highlight1 = highlight2 = -1;
         start_time = chrono::high_resolution_clock::now();
         status_message = algorithm + " started...";
+        
+        if (algorithm == "Merge Sort") {
+            merge_temp.resize(data.size());
+            merge_size = 1;
+            merge_left = merge_mid = merge_right = 0;
+            merge_i = merge_j = merge_k = 0;
+        } else if (algorithm == "BFS") {
+            fill(visited.begin(), visited.end(), false);
+            traversal_order.clear();
+            while (!bfs_queue.empty()) bfs_queue.pop();
+            bfs_queue.push(0);
+            visited[0] = true;
+            current_node = 0;
+            status_message = "BFS: Explores level by level (breadth-first)";
+        } else if (algorithm == "DFS") {
+            fill(visited.begin(), visited.end(), false);
+            traversal_order.clear();
+            while (!dfs_stack.empty()) dfs_stack.pop();
+            dfs_stack.push(0);
+            current_node = 0;
+            status_message = "DFS: Explores as far as possible (depth-first)";
+        }
     }
     
     void stepSort() {
@@ -377,6 +562,12 @@ private:
             stepInsertionSort();
         } else if (sort_type == "Quick Sort") {
             stepQuickSort();
+        } else if (sort_type == "Merge Sort") {
+            stepMergeSort();
+        } else if (sort_type == "BFS") {
+            stepBFS();
+        } else if (sort_type == "DFS") {
+            stepDFS();
         }
         
         this_thread::sleep_for(chrono::milliseconds(delay_ms));
@@ -472,12 +663,134 @@ private:
         stepBubbleSort();
     }
     
+    void stepMergeSort() {
+        if (merge_size >= static_cast<int>(data.size())) {
+            sort_done = true;
+            return;
+        }
+        
+        // Find current subarray to merge
+        if (merge_left >= static_cast<int>(data.size())) {
+            merge_size *= 2;
+            merge_left = 0;
+            return;
+        }
+        
+        merge_mid = min(merge_left + merge_size - 1, static_cast<int>(data.size()) - 1);
+        merge_right = min(merge_left + merge_size * 2 - 1, static_cast<int>(data.size()) - 1);
+        
+        // Initialize merge process
+        if (merge_i == merge_left && merge_j == merge_mid + 1 && merge_k == merge_left) {
+            // Copy left subarray to temp
+            for (int i = merge_left; i <= merge_mid; i++) {
+                merge_temp[i] = data[i];
+            }
+            // Copy right subarray to temp
+            for (int i = merge_mid + 1; i <= merge_right; i++) {
+                merge_temp[i] = data[i];
+            }
+        }
+        
+        highlight1 = merge_i;
+        highlight2 = merge_j;
+        
+        // Merge step
+        if (merge_k <= merge_right) {
+            if (merge_i <= merge_mid && (merge_j > merge_right || merge_temp[merge_i] <= merge_temp[merge_j])) {
+                data[merge_k] = merge_temp[merge_i];
+                merge_i++;
+                comparisons++;
+            } else if (merge_j <= merge_right) {
+                data[merge_k] = merge_temp[merge_j];
+                merge_j++;
+                comparisons++;
+            }
+            merge_k++;
+            swaps++;
+        } else {
+            // Move to next subarray
+            merge_left += merge_size * 2;
+            merge_i = merge_left;
+            merge_j = min(merge_left + merge_size, static_cast<int>(data.size()));
+            merge_k = merge_left;
+        }
+    }
+    
+    // BFS (Breadth-First Search):
+    // - Uses a queue (FIFO - First In, First Out)
+    // - Explores all neighbors at current level before moving to next level
+    // - Guarantees shortest path in unweighted graphs
+    // - Better for finding nodes close to starting point
+    void stepBFS() {
+        if (bfs_queue.empty()) {
+            sort_done = true;
+            return;
+        }
+        
+        current_node = bfs_queue.front();
+        bfs_queue.pop();
+        traversal_order.push_back(current_node);
+        highlight1 = current_node;
+        
+        // Add unvisited neighbors to queue
+        for (int neighbor : graph[current_node]) {
+            if (!visited[neighbor]) {
+                visited[neighbor] = true;
+                bfs_queue.push(neighbor);
+                comparisons++;
+            }
+        }
+        
+        if (bfs_queue.empty()) {
+            sort_done = true;
+        }
+    }
+    
+    // DFS (Depth-First Search):
+    // - Uses a stack (LIFO - Last In, First Out)
+    // - Explores as far as possible along each branch before backtracking
+    // - Uses less memory than BFS for deep graphs
+    // - Better for detecting cycles and topological sorting
+    void stepDFS() {
+        if (dfs_stack.empty()) {
+            sort_done = true;
+            return;
+        }
+        
+        current_node = dfs_stack.top();
+        dfs_stack.pop();
+        
+        if (!visited[current_node]) {
+            visited[current_node] = true;
+            traversal_order.push_back(current_node);
+            highlight1 = current_node;
+            
+            // Add unvisited neighbors to stack (in reverse order for correct traversal)
+            for (int i = graph[current_node].size() - 1; i >= 0; i--) {
+                int neighbor = graph[current_node][i];
+                if (!visited[neighbor]) {
+                    dfs_stack.push(neighbor);
+                    comparisons++;
+                }
+            }
+        }
+        
+        if (dfs_stack.empty()) {
+            sort_done = true;
+        }
+    }
+    
     void finishSort() {
         auto end_time = chrono::high_resolution_clock::now();
         auto duration = chrono::duration_cast<chrono::milliseconds>(end_time - start_time);
         
-        status_message = current_algorithm + " completed in " + to_string(duration.count()) + 
-                        "ms | " + to_string(comparisons) + " comparisons | " + to_string(swaps) + " swaps";
+        if (is_graph_mode) {
+            status_message = current_algorithm + " completed in " + to_string(duration.count()) + 
+                            "ms | Visited " + to_string(traversal_order.size()) + " nodes";
+        } else {
+            status_message = current_algorithm + " completed in " + to_string(duration.count()) + 
+                            "ms | " + to_string(comparisons) + " comparisons | " + to_string(swaps) + " swaps";
+        }
         
         is_sorting = false;
         highlight1 = highlight2 = -1;
