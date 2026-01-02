@@ -1,6 +1,6 @@
 # Algorithm Visualizer
 
-A real-time interactive algorithm visualization tool built with C++ and SFML 3.0. Watch sorting algorithms come to life with animated bars, real-time statistics, and interactive controls.
+A real-time interactive algorithm visualization tool built with C++ and SFML 3.0. Watch sorting algorithms come to life with animated bars and explore graph traversal algorithms with interactive node networks, all with real-time statistics and interactive controls.
 
 ![Algorithm Visualizer Demo]() ![SFML](https://img.shields.io/badge/SFML-3.0.1-green.svg) ![Platform](https://img.shields.io/badge/platform-macOS%20%7C%20Linux%20%7C%20Windows-lightgrey.svg)
 
@@ -10,7 +10,16 @@ A real-time interactive algorithm visualization tool built with C++ and SFML 3.0
 - **Bubble Sort** - Compare adjacent elements and swap if needed
 - **Selection Sort** - Find minimum element and place it at the beginning
 - **Insertion Sort** - Build sorted array one element at a time
+- **Merge Sort** - Divide and conquer with guaranteed O(n log n) performance
 - **Quick Sort** - Divide and conquer approach (placeholder implementation)
+
+### 🌐 **Graph Traversal Algorithms**
+- **BFS (Breadth-First Search)** - Explores level by level using queue (FIFO)
+  - Guarantees shortest path in unweighted graphs
+  - Better for finding nodes close to starting point
+- **DFS (Depth-First Search)** - Explores as far as possible using stack (LIFO)  
+  - More memory efficient for deep graphs
+  - Better for cycle detection and topological sorting
 
 ### 🎮 **Interactive Controls**
 - **Mouse Controls** - Click buttons to start algorithms, change settings
@@ -20,16 +29,18 @@ A real-time interactive algorithm visualization tool built with C++ and SFML 3.0
   - `ESC` - Stop current algorithm
 
 ### ⚡ **Customization Options**
-- **Data Size**: 25, 50, 100, or 200 elements
+- **Data Size**: 25, 50, 100, or 200 elements (arrays) or 8, 10, 15, 20 nodes (graphs)
 - **Animation Speed**: Slow, Medium, or Fast
-- **Real-time Statistics**: View comparisons and swaps as they happen
-- **Visual Feedback**: Color-coded bars showing current operations
+- **Visualization Modes**: Switch between Array Mode (sorting) and Graph Mode (traversal)
+- **Real-time Statistics**: View comparisons, swaps, and traversal progress
+- **Visual Feedback**: Color-coded bars/nodes showing current operations
 
 ### 🎨 **Visual Design**
 - Clean, modern dark theme interface
 - Smooth 60 FPS animations
-- Color-coded bars (blue=normal, red=primary comparison, yellow=secondary comparison)
-- Real-time performance metrics
+- **Array Visualization**: Color-coded bars (blue=normal, red=primary comparison, yellow=secondary comparison)
+- **Graph Visualization**: Interactive node network with circular layout, color-coded traversal
+- Real-time performance metrics and traversal order display
 
 ## Screenshots
 
@@ -98,10 +109,18 @@ make
 ## Usage
 
 ### Getting Started
-1. Launch the application
+
+#### For Sorting Algorithms:
+1. Launch the application (starts in Array Mode by default)
 2. Click **"Generate Data"** to create a new random dataset
 3. Choose a sorting algorithm from the left panel
 4. Watch the algorithm visualize in real-time!
+
+#### For Graph Traversal:
+1. Click **"BFS"** or **"DFS"** to switch to Graph Mode
+2. Use size buttons to adjust graph complexity (8-20 nodes)
+3. Watch the traversal algorithm explore the graph
+4. Click **"Array Mode"** to return to sorting visualization
 
 ### Controls Reference
 | Control | Action |
@@ -112,8 +131,11 @@ make
 | `ESC` | Stop current algorithm |
 
 ### Customization
-- **Change Data Size**: Click size buttons (25, 50, 100, 200)
+- **Change Data Size**: 
+  - Arrays: 25, 50, 100, 200 elements
+  - Graphs: 8, 10, 15, 20 nodes
 - **Adjust Speed**: Click speed buttons (Slow, Med, Fast)
+- **Switch Modes**: Toggle between Array Mode and Graph Mode
 - **Try Different Algorithms**: Each algorithm has unique characteristics and performance
 
 ## Technical Details
@@ -152,14 +174,24 @@ algorithm-visualizer/
 
 ## Algorithm Complexity
 
+### Sorting Algorithms
 | Algorithm | Time Complexity | Space Complexity | Stable |
 |-----------|----------------|------------------|---------|
 | Bubble Sort | O(n²) | O(1) | ✅ Yes |
 | Selection Sort | O(n²) | O(1) | ❌ No |
 | Insertion Sort | O(n²) | O(1) | ✅ Yes |
+| Merge Sort | O(n log n) | O(n) | ✅ Yes |
 | Quick Sort* | O(n log n) | O(log n) | ❌ No |
 
 *Quick Sort currently uses bubble sort implementation for visualization simplicity
+
+### Graph Traversal Algorithms
+| Algorithm | Time Complexity | Space Complexity | Use Cases |
+|-----------|----------------|------------------|-----------|
+| BFS | O(V + E) | O(V) | Shortest path, level-order traversal |
+| DFS | O(V + E) | O(V) | Cycle detection, topological sorting |
+
+*V = vertices, E = edges
 
 ## Contributing
 
@@ -167,11 +199,13 @@ Contributions are welcome! Here are some ways you can help:
 
 ### 🚀 **Enhancement Ideas**
 - Implement proper Quick Sort visualization
-- Add Merge Sort, Heap Sort, Radix Sort
+- Add Heap Sort, Radix Sort, Counting Sort
 - Add search algorithms (Binary Search, Linear Search)
-- Implement graph algorithms (BFS, DFS, Dijkstra)
+- Implement advanced graph algorithms (Dijkstra, A*, Kruskal's, Prim's)
+- Add weighted graph support
 - Add sound effects for operations
 - Add algorithm complexity information in UI
+- Add step-by-step explanations
 
 ### 🐛 **Bug Reports**
 Please open an issue with:
